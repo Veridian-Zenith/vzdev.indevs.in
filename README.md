@@ -2,7 +2,7 @@
 
 A high-end, mystical Nordic-inspired digital realm showcasing the artifacts and technologies forged by Veridian Zenith. Built with React 19, TypeScript, Tailwind CSS v4, and Framer Motion. Features a Skills page with technical expertise, work experience, and downloadable resume.
 
-The forge lives on [git.gay](https://git.gay/Veridian-Zenith), a Forgejo instance; the site reads repository and activity data from its API.
+The forge is [GitHub](https://github.com/Veridian-Zenith); every repository is also mirrored on [git.gay](https://git.gay/Veridian-Zenith), a Forgejo instance. The site reads repository and activity data from the GitHub API.
 
 ## ☄ Getting Started
 
@@ -30,14 +30,15 @@ bun run deploy
 
 ## ⚡ Deployment (CI)
 
-CI runs as **Forgejo Actions**. Forgejo only reads `.forgejo/workflows`, so the workflows live there:
+CI runs as **GitHub Actions**, from `.github/workflows`. The Forgejo copies were removed when deploys moved to GitHub; git.gay is a mirror only.
 
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
-| `ci.yml` | push / pull request to `main` | install, lint, build |
+| `ci.yml` | push / pull request to `main`, manual | install, lint, build |
 | `firebase-deploy.yml` | push to `main`, manual | build and deploy hosting + Firestore rules via `firebase-tools` |
+| `codeql-advanced.yml` | push / pull request to `main`, weekly | CodeQL scan |
 
-Both target the `ubuntu-latest` label of a Docker `forgejo-runner` (the label a default registration provides). Forgejo only runs workflows when a runner is registered for the repository or instance — if git.gay has none, either register a `forgejo-runner` or use the manual path below.
+All three run on `ubuntu-latest`.
 
 Required repository secrets:
 
@@ -54,7 +55,7 @@ Required repository secrets:
 
 ### Setting the secrets
 
-Enter them by hand under **Settings → Actions → Secrets** in the repository. git.gay does not issue the fine-grained tokens that the Actions-secrets API expects, so the web UI is the supported path here.
+Enter them under **Settings → Secrets and variables → Actions** in the GitHub repository. `gh secret set` works too.
 
 | Secret | Value to paste |
 | --- | --- |
@@ -119,10 +120,10 @@ Delete `service-account.json` once it is stored as a secret; it should never be 
 
 ### Manual deploy
 
-With `gcloud auth application-default login` done, `firebase-tools` v15 picks up Application Default Credentials directly — CI tokens (`firebase login:ci`) were removed in v15 and are not supported:
+`bun run deploy` fetches the current `firebase-tools` with `bunx`, so the CLI is not a project dependency. Run `gcloud auth application-default login` first: v15 picks up Application Default Credentials directly, and CI tokens (`firebase login:ci`) were removed in v15 and are not supported.
 
 ```bash
-bun run deploy   # vite build && firebase deploy --only hosting,firestore
+bun run deploy   # vite build && bunx firebase-tools@latest deploy --only hosting,firestore
 ```
 
 The contact form writes to the `contactMessages` Firestore collection; its security rules (`firestore.rules`) allow anyone to create well-formed messages while keeping them unreadable to clients. Spam is mitigated server-side by schema/length validation and client-side by a honeypot field.

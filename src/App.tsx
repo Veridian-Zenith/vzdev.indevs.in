@@ -14,7 +14,7 @@ import { cn, readLocalStorage, writeLocalStorage } from './utils';
 import { AppProvider } from './context/AppProvider';
 import { useApp } from './context/AppContext';
 import { useIsMobile } from './hooks';
-import { initAnalytics, trackPageView, analyticsEnabled } from './lib/analytics';
+import { initAnalytics, trackPageView, analyticsAvailable } from './lib/analytics';
 
 const HomePage = lazy(() => import('./pages/HomePage').then(m => ({ default: m.HomePage })));
 const AboutPage = lazy(() => import('./pages/AboutPage').then(m => ({ default: m.AboutPage })));
@@ -44,7 +44,7 @@ function AppContent() {
 
   useEffect(() => {
     // The console is an admin surface: its visits are not traffic worth counting.
-    if (analyticsEnabled && !location.pathname.startsWith('/console')) {
+    if (analyticsAvailable && !location.pathname.startsWith('/console')) {
       trackPageView(location.pathname);
     }
   }, [location.pathname]);

@@ -56,8 +56,10 @@
 - [x] Implement PWA support for offline access and installation (single source of truth via vite-plugin-pwa manifest)
 - [x] Implement lazy loading for off-screen project cards and components
 - [x] Fix Content-Security-Policy blocking third-party embeds (jsdelivr allowlisted)
-- [x] Remove non-functional Google Analytics snippet (consent was hard-denied, no consent UI)
+- [x] GA4 via gtag.js: Consent Mode v2, `ads_data_redaction`, DNT/GPC hard block, consent prompt, manual SPA page views
 - [x] Add robots.txt, sitemap.xml, canonical URL & absolute OpenGraph image
 - [x] Split i18n resources into per-language bundles, lazy-loaded on demand
 - [x] Harden contact form against spam (server-side schema validation + honeypot/timing check)
-- [ ] Choose a privacy-focused analytics provider (Plausible / Fathom / GoatCounter / Umami)
+- [x] GA4 traffic analytics confirmed: measurement ID wired from `VITE_FIREBASE_MEASUREMENT_ID`, page views sent once per route change
+- [x] Dependency audit: Astro, GSAP, PostCSS, Autoprefixer, `@studio-freight/lenis` and `firebase-tools` removed
+- [x] Single CI home: GitHub Actions runs lint, build, CodeQL and deploy

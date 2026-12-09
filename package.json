@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "deploy": "vite build && firebase deploy --only hosting,firestore"
+    "deploy": "vite build && bunx firebase-tools@latest deploy --only hosting,firestore"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -29,7 +29,6 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "firebase-tools": "^15.38.1",
     "oxlint": "^1.97.0",
     "tailwindcss": "^4.3.5",
     "typescript": "7.0.2",

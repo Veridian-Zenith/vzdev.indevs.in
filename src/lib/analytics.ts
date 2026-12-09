@@ -67,8 +67,6 @@ export const trackingBlocked = (): boolean => dntEnabled() || gpcEnabled();
 /** False when no measurement ID is configured, so forks and local dev stay inert. */
 export const analyticsAvailable = Boolean(ID);
 
-export const analyticsEnabled = analyticsAvailable;
-
 const readStored = (): TrackingPreference => {
   try {
     const v = localStorage.getItem(CONSENT_KEY);
@@ -89,6 +87,16 @@ export const readPreference = (): TrackingPreference => {
 
 const canTrack = () => readPreference() === 'granted';
 
+/** Expires anything GA stored, so a withdrawal or a block leaves no identifier. */
+const expireGaCookies = () => {
+  for (const cookie of document.cookie.split(';')) {
+    const name = cookie.split('=')[0]?.trim();
+    if (name && (name === '_ga' || name === '_gat' || name.startsWith('_ga_'))) {
+      document.cookie = `${name}=; Max-Age=0; path=/; SameSite=Lax`;
+    }
+  }
+};
+
 /**
  * Called at startup. If a block is in force but gtag is somehow already present
  * (consent given earlier in the SPA session, DNT switched on since), actively
@@ -99,14 +107,7 @@ const enforceBlock = () => {
   if (!window.gtag) return;
 
   window.gtag('consent', 'update', CONSENT_DEFAULTS);
-
-  // Expire anything GA stored before the block was observed.
-  for (const cookie of document.cookie.split(';')) {
-    const name = cookie.split('=')[0]?.trim();
-    if (name && (name === '_ga' || name === '_gat' || name.startsWith('_ga_'))) {
-      document.cookie = `${name}=; Max-Age=0; path=/; SameSite=Lax`;
-    }
-  }
+  expireGaCookies();
 };
 
 let injected = false;
@@ -128,8 +129,10 @@ export const initAnalytics = () => {
     window.dataLayer?.push(args);
   };
 
-  // Consent Mode v2 must be set before the config/load pair.
+  // Consent Mode v2 must be set before the config/load pair. This site runs no
+  // ads, so ad_storage is always denied and ad click data is redacted too.
   window.gtag('consent', 'default', readStored() === 'granted' ? GRANTED : CONSENT_DEFAULTS);
+  window.gtag('set', 'ads_data_redaction', true);
 
   const s = document.createElement('script');
   s.async = true;
@@ -140,7 +143,6 @@ export const initAnalytics = () => {
   window.gtag('js', new Date());
   window.gtag('config', ID, {
     send_page_view: false, // sent manually on route change
-    anonymize_ip: true,
     allow_google_signals: false,
   });
 };
@@ -158,12 +160,28 @@ export const setConsent = (value: 'granted' | 'denied') => {
   }
   if (!analyticsAvailable) return;
   window.gtag?.('consent', 'update', value === 'granted' ? GRANTED : CONSENT_DEFAULTS);
+
+  if (value === 'granted') {
+    // The visitor may accept after the route change that loaded this page, so
+    // that view is sent now; later views go through the router.
+    trackPageView(window.location.pathname);
+  } else {
+    expireGaCookies();
+  }
 };
 
+/**
+ * gtag.js appends every call to `dataLayer` itself, so pushing here as well
+ * would record each event twice. The push is only a fallback for the window
+ * between startup and the library loading.
+ */
 const emit = (...args: unknown[]) => {
+  if (window.gtag) {
+    window.gtag(...args);
+    return;
+  }
   window.dataLayer = window.dataLayer || [];
   window.dataLayer.push(args);
-  window.gtag?.(...args);
 };
 
 export const trackPageView = (path: string) => {

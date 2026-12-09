@@ -1,10 +1,21 @@
 //! License: Open Software License 3.0 (OSL-3.0)
 //! Copyright (c) 2026 Dae Euhwa
 
-import { useState, lazy, Suspense } from 'react';
+import { useState, lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
+import Lenis from 'lenis';
 
-import { Navbar } from './components';
+import {
+  Navbar, LoadingScreen, ErrorBoundary, BackgroundEffect, TerminalEmulator, KonamiEffect,
+} from './components';
+import { AnalyticsConsent } from './components/AnalyticsConsent';
+import { cn, readLocalStorage, writeLocalStorage } from './utils';
+import { AppProvider } from './context/AppProvider';
+import { useApp } from './context/AppContext';
+import { useIsMobile } from './hooks';
+import { initAnalytics, trackPageView, analyticsEnabled } from './lib/analytics';
+
 const HomePage = lazy(() => import('./pages/HomePage').then(m => ({ default: m.HomePage })));
 const AboutPage = lazy(() => import('./pages/AboutPage').then(m => ({ default: m.AboutPage })));
 const ProjectsPage = lazy(() => import('./pages/ProjectsPage').then(m => ({ default: m.ProjectsPage })));
@@ -15,24 +26,6 @@ const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then(m => ({ defa
 const TrackerPage = lazy(() => import('./pages/TrackerPage').then(m => ({ default: m.TrackerPage })));
 const SkillsPage = lazy(() => import('./pages/SkillsPage').then(m => ({ default: m.SkillsPage })));
 const ConsolePage = lazy(() => import('./pages/ConsolePage').then(m => ({ default: m.ConsolePage })));
-
-import { LoadingScreen } from './components';
-import { ErrorBoundary } from './components';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn, readLocalStorage, writeLocalStorage } from './utils';
-
-import { BackgroundEffect } from './components';
-import { TerminalEmulator } from './components';
-import { useEffect } from 'react';
-import { AppProvider } from './context/AppProvider';
-import { useApp } from './context/AppContext';
-import { MotionConfig } from 'framer-motion';
-import { useIsMobile } from './hooks';
-
-import { KonamiEffect } from './components';
-import { AnalyticsConsent } from './components/AnalyticsConsent';
-import { initAnalytics, trackPageView, analyticsEnabled } from './lib/analytics';
-import Lenis from '@studio-freight/lenis';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -59,9 +52,18 @@ function AppContent() {
   // Modern smooth scroll (performance focused)
   useEffect(() => {
     const lenis = new Lenis({ duration: 1.2, easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
-    function raf(time: number) { lenis.raf(time); requestAnimationFrame(raf); }
-    requestAnimationFrame(raf);
-    return () => { lenis.destroy(); };
+    // The loop id is kept so unmount stops the rAF chain instead of leaving it
+    // running against a destroyed instance.
+    let frame = 0;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      frame = requestAnimationFrame(raf);
+    };
+    frame = requestAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(frame);
+      lenis.destroy();
+    };
   }, []);
 
   useEffect(() => {
@@ -79,7 +81,7 @@ function AppContent() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMobile]);
 
-return (
+  return (
     <MotionConfig reducedMotion={reducedMotion ? 'always' : 'never'}>
       <div className={cn(
         "min-h-screen bg-black text-amber-100/50 selection:bg-amber-400/30 font-rosemary transition-all duration-75 relative overflow-x-hidden",

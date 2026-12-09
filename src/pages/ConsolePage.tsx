@@ -101,10 +101,12 @@ const Btn = ({
 );
 
 export const ConsolePage = () => {
-  const [token, setTokenState] = useState(getToken());
+  const [token, setTokenState] = useState(getToken);
   const [draft, setDraft] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
-  const [connecting, setConnecting] = useState(false);
+  // A stored token is read during render, so the first paint already reports
+  // that a connection attempt is in flight.
+  const [connecting, setConnecting] = useState(() => Boolean(getToken()));
 
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const [kind, setKind] = useState<'classic' | 'fine-grained'>('fine-grained');
@@ -145,8 +147,8 @@ export const ConsolePage = () => {
   }, []);
 
   const connect = useCallback(async (candidate: string, probeRepo?: string) => {
-    setConnecting(true);
-    setAuthError(null);
+    // No state is set before the first await, so calling this from an effect
+    // does not schedule a second render synchronously.
     try {
       const c = await consoleApi.connect(candidate, probeRepo);
       setToken(candidate);
@@ -158,6 +160,7 @@ export const ConsolePage = () => {
       setRate(c.rate);
       setRepos(c.repos);
       setSelected((prev) => prev || c.repos.find((r) => !r.archived)?.full_name || c.repos[0]?.full_name || '');
+      setAuthError(null);
       push({ kind: 'out', text: `connected as ${c.viewer.login} (${c.kind}, ${c.repos.length} repos)` });
     } catch (err) {
       setToken('');
@@ -170,10 +173,15 @@ export const ConsolePage = () => {
     }
   }, [push]);
 
+  // Restoring a session is a real external sync. Every setState in `connect`
+  // runs after its first await, so nothing is written synchronously here; the
+  // rule cannot see across the async boundary.
   useEffect(() => {
-    if (getToken()) void connect(getToken());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const stored = getToken();
+    if (!stored) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void connect(stored);
+  }, [connect]);
 
   const disconnect = () => {
     setToken('');
@@ -393,7 +401,14 @@ export const ConsolePage = () => {
               what each token may do, and the console mirrors that decision.
             </p>
 
-            <form onSubmit={(e) => { e.preventDefault(); void connect(draft.trim()); }} className="mt-6 space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setConnecting(true);
+                void connect(draft.trim());
+              }}
+              className="mt-6 space-y-4"
+            >
               <div>
                 <label className={labelClass} htmlFor="token">token</label>
                 <input
